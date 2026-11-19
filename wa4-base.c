@@ -187,17 +187,16 @@ void printWeeklyTable(void)
  *    (없으면 뒤 입력이 어긋나 프로그램이 멈춥니다) — 위 2) 대로 고치세요. */
 void readHabits(void)
 {
-    int dummy = 0;
     printf("습관을 몇 개 기록하시겠어요? (1~%d): ", MAX_HABITS);
     habitCount = readIntInRange(1, MAX_HABITS);
     for (int h = 0; h < habitCount; h++) {
         printf("%d번 습관 이름 (공백 없이): ", h + 1);
-        scanf("%31s", habits[0].name);
-        flushLine();          /* ← 임시: 전부 0번에 덮어씁니다 */
+        scanf("%31s", habits[h].name);
+        flushLine();
         printf("   분류 (1=건강 2=학습 3=생활): ");
-        dummy = readIntInRange(1, 3);
+        habits[h].cat = (Category)readIntInRange(1, 3);
+        habits[h].doneMask = 0u;
     }
-    (void)dummy;
 }
 
 /* ── [TODO 요구사항 2] 포인터로 원본을 고친다 ────────────────────
@@ -216,9 +215,14 @@ void renameHabit(Habit *h)
     char newName[MAX_NAME];
     printf("새 이름 (공백 없이): ");
     scanf("%31s", newName);
-    flushLine();           /* ← 입력은 읽되 아직 반영하지 않습니다 */
-    (void)h;
-    printf("(아직 미구현입니다 — 요구사항 2)\n");
+    flushLine();
+    printf("[%s] → [%s] 로 바꿨습니다.\n", h->name, newName);
+    int i = 0;
+    while (newName[i] != '\0') {
+        h->name[i] = newName[i];
+        i++;
+    }
+    h->name[i] = '\0';
 }
 
 /* ── [TODO 요구사항 3] out-parameter 로 두 값을 돌려준다 ─────────
@@ -235,9 +239,18 @@ void renameHabit(Habit *h)
  *    또 찍으면 같은 줄이 두 번 나옵니다. */
 void habitStats(const Habit *h, int *pDone, int *pBest)
 {
-    (void)h;
+    int run = 0;
     *pDone = 0;
     *pBest = 0;
+    for (int d = 1; d <= curDays; d++) {
+        if (IS_DONE(h->doneMask, d)) {
+            (*pDone)++;
+            run++;
+            if (run > *pBest) *pBest = run;
+        } else {
+            run = 0;
+        }
+    }
 }
 
 
@@ -249,9 +262,14 @@ void habitStats(const Habit *h, int *pDone, int *pBest)
  *       이름을 쓰면 나중에 분류가 늘어도 고칠 곳이 한 군데입니다. */
 const char *categoryName(Category c)
 {
-    (void)c;
+    switch (c) {
+    case CAT_HEALTH: return "건강";
+    case CAT_STUDY:  return "학습";
+    case CAT_LIFE:   return "생활";
+    }
     return "?";
 }
+
 
 /* ── [TODO 요구사항 4-b] 분류별 집계 ─────────────────────────────
  * 세 분류를 차례로 돌면서, 그 분류에 속한 습관이 몇 개이고
@@ -266,7 +284,20 @@ const char *categoryName(Category c)
  * 함정: 분류 값을 1·2·3 으로 세지 말고 열거형 이름으로 처음과 끝을 잡으세요. */
 void printByCategory(void)
 {
-    printf("(아직 미구현입니다 — 요구사항 4-b)\n");
+    printf("--- 분류별 집계 ---\n");
+    for (Category c = CAT_HEALTH; c <= CAT_LIFE; c++) {
+        int count = 0, sum = 0;
+        for (int i = 0; i < habitCount; i++) {
+            if (habits[i].cat == c) {
+                int done = 0, best = 0;
+                habitStats(&habits[i], &done, &best);
+                count++;
+                sum += done;
+            }
+        }
+        printf("  %s  %d개  달성 %d일\n", categoryName(c), count, sum);
+    }
+    printf("-------------------\n");
 }
 
 /* ── [수정 금지] ─────────────────────────────────────────── */
