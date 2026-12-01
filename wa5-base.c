@@ -228,8 +228,18 @@ void habitStats(const Habit *h, int *pDone, int *pBest)
  *          sizeof(arr) 로는 원소 수를 알 수 없습니다 — 포인터의 크기가 나옵니다. */
 void printSummary(const Habit *arr, int n)
 {
-    (void)arr; (void)n;
-    printf("(아직 미구현입니다 — 요구사항 1)\n");
+    int total = 0;
+    int number = 1;
+
+    printf("\n=== 전체 요약 (%d년 %d월) ===\n", curYear, curMonth);
+    for (const Habit *p = arr; p < arr + n; p++) {
+        int done = 0, best = 0;
+        habitStats(p, &done, &best);
+        printf("%d. %-10s (%s) %3d일\n", number, p->name, categoryName(p->cat), done);
+        total += done;
+        number++;
+    }
+    printf("합계: %d일\n", total);
 }
 
 /* ── [TODO 요구사항 2] 파일로 저장하고 불러온다 (파일 입출력) ──────
@@ -250,13 +260,45 @@ void printSummary(const Habit *arr, int n)
  *          fclose 를 빠뜨리면 내용이 파일에 안 남을 수 있습니다. */
 void saveToFile(void)
 {
-    printf("(아직 미구현입니다 — 요구사항 2)\n");
+    FILE *fp = fopen(SAVE_PATH, "w");
+    if (fp == NULL) {
+        printf("[오류] 저장에 실패했습니다.\n");
+        return;
+    }
+
+    fprintf(fp, "%d %d %d\n", curYear, curMonth, habitCount);
+    for (int h = 0; h < habitCount; h++)
+        fprintf(fp, "%s %d %u\n", habits[h].name, (int)habits[h].cat, habits[h].doneMask);
+
+    fclose(fp);
+    printf("%d개 습관을 저장했습니다.\n", habitCount);
 }
 
 int loadFromFile(void)
 {
-    printf("(아직 미구현입니다 — 요구사항 2)\n");
-    return 0;
+    FILE *fp = fopen(SAVE_PATH, "r");
+    if (fp == NULL) {
+        printf("[오류] 저장된 파일이 없습니다.\n");
+        return 0;
+    }
+
+    if (fscanf(fp, "%d %d %d", &curYear, &curMonth, &habitCount) != 3) {
+        printf("[오류] 저장된 파일이 없습니다.\n");
+        fclose(fp);
+        return 0;
+    }
+    curDays = daysInMonth(curYear, curMonth);
+    curFirstWeekday = firstWeekdayOf(curYear, curMonth);
+
+    for (int h = 0; h < habitCount; h++) {
+        int cat = 0;
+        fscanf(fp, "%31s %d %u", habits[h].name, &cat, &habits[h].doneMask);
+        habits[h].cat = (Category)cat;
+    }
+
+    fclose(fp);
+    printf("%d개 습관을 불러왔습니다.\n", habitCount);
+    return 1;
 }
 
 /* ── [TODO 요구사항 3] 메모 — 필요한 만큼만 확보하고 반납한다 (동적 메모리) ─
@@ -283,8 +325,18 @@ void setMemo(int h)
     printf("메모 (공백 없이): ");
     scanf("%199s", buf);
     flushLine();
-    (void)h;
-    printf("(아직 미구현입니다 — 요구사항 3)\n");
+
+    size_t len = strlen(buf);
+
+    free(memo[h]);
+    memo[h] = malloc(len + 1);
+    if (memo[h] == NULL) {
+        printf("[오류] 메모리를 확보하지 못했습니다.\n");
+        return;
+    }
+
+    strcpy(memo[h], buf);
+    printf("[%s] 메모를 저장했습니다. (%d바이트)\n", habits[h].name, (int)(len + 1));
 }
 
 /* ── [수정 금지] 종료 시 전량 반납 (동적 메모리 — 손대지 않습니다) ── */
